@@ -14,6 +14,7 @@ import {
   analyzeCallAssist,
   getRecorderStatus,
   pauseLiveCallAssist,
+  resetCallAssistStt,
   resumeLiveCallAssist,
   startLiveCallAssist,
   stopLiveCallAssist,
@@ -498,6 +499,22 @@ async function handleCallAssistReset(): Promise<void> {
       )
       return
     }
+  }
+
+  try {
+    await resetCallAssistStt()
+  } catch (error) {
+    console.info('[stt][overlay][reset-runtime-failed]', {
+      sessionId,
+      message: error instanceof Error ? error.message : String(error),
+      failedAtMs: Date.now(),
+    })
+    applyCaptureStatus(
+      'error',
+      'STT reset could not unload the backend runtime cleanly.',
+      error instanceof Error ? error.message : 'Unable to reset the backend STT runtime.',
+    )
+    return
   }
 
   resetCallAssistState('STT reset. Previous transcript and analysis were cleared.')

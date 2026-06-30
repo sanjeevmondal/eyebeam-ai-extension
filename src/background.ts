@@ -11,6 +11,7 @@ import type {
   LogoutResult,
   LoginResult,
   RecorderControlResult,
+  SttResetResult,
   TabCaptureStateResult,
 } from './shared/types'
 import { fetchBackendJson } from './shared/backend'
@@ -34,6 +35,37 @@ function getErrorMessage(error: unknown, fallback: string): string {
 const RECORDER_CONTROL_BASE_URL = DEFAULT_RECORDER_CONTROL_BASE_URL
 const EYEBEAM_CONTROL_WS_URL = DEFAULT_EYEBEAM_WS_URL
 
+type RecorderSnapshotWire = Partial<RecorderControlResult['recording']> & {
+  ischunking?: boolean
+  secondschunked?: number
+}
+
+type RecorderControlWire = {
+  ok?: boolean
+  message?: string
+  recording?: RecorderSnapshotWire
+  chunking?: RecorderSnapshotWire
+}
+
+function normalizeRecorderControlResult(payload: RecorderControlWire): RecorderControlResult {
+  const snapshot = payload.recording ?? payload.chunking ?? {}
+
+  return {
+    ok: payload.ok ?? true,
+    message: payload.message || 'EyebeamAI live control request completed.',
+    recording: {
+      isRecording: snapshot.isRecording ?? snapshot.ischunking ?? false,
+      isPaused: snapshot.isPaused ?? false,
+      sessionId: snapshot.sessionId ?? '',
+      secondsRecorded: snapshot.secondsRecorded ?? snapshot.secondschunked ?? 0,
+      selectedDevice: snapshot.selectedDevice ?? '',
+      availableDevices: snapshot.availableDevices ?? [],
+      serverUrl: snapshot.serverUrl ?? null,
+      serverError: snapshot.serverError ?? null,
+    },
+  }
+}
+
 async function fetchRecorderJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${RECORDER_CONTROL_BASE_URL}${path}`, init)
   const contentType = response.headers.get('content-type') ?? ''
@@ -55,7 +87,11 @@ async function fetchRecorderJson<T>(path: string, init?: RequestInit): Promise<T
     throw new Error(message)
   }
 
-  return (await response.json()) as T
+  const payload = (await response.json()) as T
+  if (path === '/status') {
+    return normalizeRecorderControlResult(payload as RecorderControlWire) as T
+  }
+  return payload
 }
 
 async function getRecorderStatus(): Promise<RecorderControlResult> {
@@ -269,11 +305,7 @@ async function sendEyebeamLiveControlMessage(payload: Record<string, unknown>): 
           reject(new Error(message.message || message.code || 'EyebeamAI live control failed.'))
           return
         }
-        resolve({
-          ok: message.ok ?? true,
-          message: message.message || 'EyebeamAI live control request completed.',
-          recording: message.recording as RecorderControlResult['recording'],
-        })
+        resolve(normalizeRecorderControlResult(message as RecorderControlWire))
       } catch (error) {
         reject(new Error(getErrorMessage(error, 'Unable to parse EyebeamAI live control response.')))
       }
@@ -499,6 +531,21 @@ async function logoutFromBackend() {
   } finally {
     await clearAuthSession()
   }
+}
+
+async function resetBackendStt() {
+  const backendUrl = await getStoredBackendUrl()
+  const authToken = await getStoredAuthToken()
+  if (!authToken) {
+    throw new Error('Please sign in before resetting the STT runtime.')
+  }
+
+  return fetchBackendJson<SttResetResult>(backendUrl, '/api/call-assist/stt/reset', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${authToken}`,
+    },
+  })
 }
 
 async function initializeExtensionState() {
@@ -891,6 +938,14 @@ chrome.runtime.onMessage.addListener(
       void resumeLiveCallAssist(message.sessionId)
         .then((result) => sendSuccess(sendResponse, result))
         .catch((error: unknown) => sendFailure(sendResponse, error, 'Unable to resume live call assist.'))
+
+      return true
+    }
+
+    if (message.type === 'reset_call_assist_stt') {
+      void resetBackendStt()
+        .then((result) => sendSuccess(sendResponse, result))
+        .catch((error: unknown) => sendFailure(sendResponse, error, 'Unable to reset the STT runtime.'))
 
       return true
     }

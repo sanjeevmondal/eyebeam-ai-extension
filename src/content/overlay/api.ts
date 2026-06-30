@@ -3,6 +3,7 @@ import type {
   BackgroundResponse,
   CallAssistAnalyzeResult,
   RecorderControlResult,
+  SttResetResult,
 } from '../../shared/types'
 
 async function sendBackgroundMessage<T>(
@@ -70,5 +71,12 @@ export async function resumeLiveCallAssist(sessionId: string): Promise<RecorderC
   return sendBackgroundMessage<RecorderControlResult>(
     { type: 'resume_live_call_assist', sessionId },
     'Unable to resume the live EyebeamAI STT session.',
+  )
+}
+
+export async function resetCallAssistStt(): Promise<SttResetResult> {
+  return sendBackgroundMessage<SttResetResult>(
+    { type: 'reset_call_assist_stt' },
+    'Unable to reset the EyebeamAI STT runtime.',
   )
 }

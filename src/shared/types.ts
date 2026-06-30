@@ -183,6 +183,11 @@ export interface LogoutResult {
   message: string
 }
 
+export interface SttResetResult {
+  success: boolean
+  message: string
+}
+
 export interface ExtensionState {
   backendUrl: string
   generatePitchPath: GeneratePitchPath
@@ -244,6 +249,7 @@ export type BackgroundMessage =
   | { type: 'stop_live_call_assist'; sessionId: string }
   | { type: 'pause_live_call_assist'; sessionId: string }
   | { type: 'resume_live_call_assist'; sessionId: string }
+  | { type: 'reset_call_assist_stt' }
   | { type: 'start_tab_capture' }
   | { type: 'stop_tab_capture' }
   | { type: 'flush_tab_capture' }

@@ -10,11 +10,9 @@
     "https://call-support-api.teexponent.com/*",
     "wss://call-support-api.teexponent.com/*",
     "ws://call-support-api.teexponent.com/*",
-    "http://127.0.0.1:8000/*",
     "http://127.0.0.1:8765/*",
-    "ws://127.0.0.1:8766/*",
-    "wss://127.0.0.1:8000/*",
-    "ws://127.0.0.1:8000/*"
+    "wss://127.0.0.1:8765/*",
+    "ws://127.0.0.1:8765/*"
   ],
   "background": {
     "service_worker": "src/background.ts",
