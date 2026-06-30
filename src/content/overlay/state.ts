@@ -33,8 +33,8 @@ export interface OverlayState {
   callAssistGuidance: CallAssistAnalyzeResult | null
   callAssistCallId: string
   callAssistLeadSnapshot: LeadPayload | null
-  callAssistRecordingStatus: 'idle' | 'requesting' | 'recording' | 'paused' | 'stopped' | 'error'
-  callAssistRecordingMessage: string
+  callAssistChunkingStatus: 'idle' | 'requesting' | 'chunking' | 'paused' | 'stopped' | 'error'
+  callAssistChunkingMessage: string
   callAssistResultMessage: string
 }
 
@@ -74,7 +74,7 @@ export const INITIAL_OVERLAY_STATE: OverlayState = {
   callAssistGuidance: null,
   callAssistCallId: '',
   callAssistLeadSnapshot: null,
-  callAssistRecordingStatus: 'idle',
-  callAssistRecordingMessage: 'Ready to stream through the EyebeamAI desktop app.',
+  callAssistChunkingStatus: 'idle',
+  callAssistChunkingMessage: 'Ready to stream through the EyebeamAI desktop app.',
   callAssistResultMessage: 'Start live capture in the panel, stop when the call segment is ready, then click Analyze.',
 }

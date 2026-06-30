@@ -6,10 +6,10 @@ interface CallAssistPanelProps {
   showHeader?: boolean
   transcript: string
   transcriptEvents: CallAssistTranscriptPreviewEvent[]
-  recordingStatus: 'idle' | 'requesting' | 'recording' | 'paused' | 'stopped' | 'error'
+  chunkingStatus: 'idle' | 'requesting' | 'chunking' | 'paused' | 'stopped' | 'error'
   currentCallId: string
-  onStartRecording: () => void
-  onStopRecording?: () => void
+  onStartChunking: () => void
+  onStopChunking?: () => void
   onPauseToggle?: () => void
   onReset?: () => void
   onAnalyze: () => void
@@ -28,7 +28,7 @@ interface CallAssistTranscriptPreviewEvent {
 
 function getStatusCopy(status: CallAssistPanelProps['status']): string {
   if (status === 'analyzing') {
-    return 'Analyzing recording'
+    return 'Analyzing chunks'
   }
 
   if (status === 'ready') {
@@ -39,7 +39,7 @@ function getStatusCopy(status: CallAssistPanelProps['status']): string {
     return 'Needs attention'
   }
 
-  return 'Waiting for recording'
+  return 'Waiting for chunks'
 }
 
 export default function CallAssistPanel({
@@ -47,10 +47,10 @@ export default function CallAssistPanel({
   showHeader = true,
   transcript,
   transcriptEvents: _transcriptEvents,
-  recordingStatus,
+  chunkingStatus,
   currentCallId,
-  onStartRecording,
-  // onStopRecording,
+  onStartChunking,
+  // onStopChunking,
   onPauseToggle,
   onReset,
   onAnalyze,
@@ -66,15 +66,15 @@ export default function CallAssistPanel({
   const agentPitch = guidance?.agentPitch?.trim() ?? ''
   const canStart =
     Boolean(lead) &&
-    recordingStatus !== 'recording' &&
-    recordingStatus !== 'paused' &&
-    recordingStatus !== 'requesting'
-  const canPause = (recordingStatus === 'recording' || recordingStatus === 'paused') && Boolean(onPauseToggle)
-  // const canStop = recordingStatus === 'recording'
-  const canReset = recordingStatus !== 'requesting' && Boolean(onReset)
+    chunkingStatus !== 'chunking' &&
+    chunkingStatus !== 'paused' &&
+    chunkingStatus !== 'requesting'
+  const canPause = (chunkingStatus === 'chunking' || chunkingStatus === 'paused') && Boolean(onPauseToggle)
+  // const canStop = chunkingStatus === 'chunking'
+  const canReset = chunkingStatus !== 'requesting' && Boolean(onReset)
   const canAnalyze =
     !isAnalyzing &&
-    recordingStatus !== 'requesting' &&
+    chunkingStatus !== 'requesting' &&
     Boolean(lead) &&
     Boolean(currentCallId) &&
     Boolean(transcript.trim())
@@ -105,11 +105,11 @@ export default function CallAssistPanel({
   }
 
   const startButtonLabel =
-    recordingStatus === 'requesting'
+    chunkingStatus === 'requesting'
       ? 'Working...'
-      : recordingStatus === 'recording'
-        ? 'Recording...'
-        : recordingStatus === 'paused'
+      : chunkingStatus === 'chunking'
+        ? 'Chunking...'
+        : chunkingStatus === 'paused'
           ? 'STT Paused'
           : 'Start STT'
 
@@ -133,19 +133,19 @@ export default function CallAssistPanel({
       <div className="assist-button-row">
         <button
           type="button"
-          className={recordingStatus === 'recording' ? 'secondary-button is-active' : 'secondary-button'}
+          className={chunkingStatus === 'chunking' ? 'secondary-button is-active' : 'secondary-button'}
           disabled={!canStart}
-          onClick={onStartRecording}
+          onClick={onStartChunking}
         >
           {startButtonLabel}
         </button>
         <button
           type="button"
-          className={recordingStatus === 'paused' ? 'secondary-button is-paused' : 'secondary-button'}
+          className={chunkingStatus === 'paused' ? 'secondary-button is-paused' : 'secondary-button'}
           disabled={!canPause}
           onClick={onPauseToggle}
         >
-          {recordingStatus === 'paused' ? 'Resume STT' : 'Pause STT'}
+          {chunkingStatus === 'paused' ? 'Resume STT' : 'Pause STT'}
         </button>
         <button
           type="button"
@@ -159,9 +159,9 @@ export default function CallAssistPanel({
           type="button"
           className="secondary-button"
           disabled={!canStop}
-          onClick={onStopRecording}
+          onClick={onStopChunking}
         >
-          Stop Recording
+          Stop Chunking
         </button> */}
         <button
           type="button"
@@ -248,7 +248,7 @@ export default function CallAssistPanel({
             </ul>
           ) : (
             <p className="assist-block-text">
-              The next-step discussion suggestions will appear here after the recording is analyzed.
+              The next-step discussion suggestions will appear here after the chunked call is analyzed.
             </p>
           )}
         </article>

@@ -109,21 +109,21 @@ export interface CallAssistAnalyzeResult {
   generatedAt: string
 }
 
-export interface RecorderStatusSnapshot {
-  isRecording: boolean
+export interface ChunkingStatusSnapshot {
+  isChunking: boolean
   isPaused: boolean
   sessionId: string
-  secondsRecorded: number
+  secondsChunked: number
   selectedDevice: string
   availableDevices: string[]
   serverUrl: string | null
   serverError: string | null
 }
 
-export interface RecorderControlResult {
+export interface ChunkingControlResult {
   ok: boolean
   message: string
-  recording: RecorderStatusSnapshot
+  chunking: ChunkingStatusSnapshot
 }
 
 export interface TabCaptureStateResult {

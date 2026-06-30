@@ -167,6 +167,6 @@ export function buildCallAssistRequest(state: OverlayState): CallAssistAnalyzeRe
   }
 }
 
-export function isCaptureActive(status: OverlayState['callAssistRecordingStatus']): boolean {
-  return status === 'recording' || status === 'paused' || status === 'requesting'
+export function isCaptureActive(status: OverlayState['callAssistChunkingStatus']): boolean {
+  return status === 'chunking' || status === 'paused' || status === 'requesting'
 }

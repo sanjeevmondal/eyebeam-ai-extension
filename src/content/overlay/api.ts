@@ -2,7 +2,7 @@ import type {
   CallAssistAnalyzeRequest,
   BackgroundResponse,
   CallAssistAnalyzeResult,
-  RecorderControlResult,
+  ChunkingControlResult,
   SttResetResult,
 } from '../../shared/types'
 
@@ -28,10 +28,10 @@ export async function analyzeCallAssist(payload: CallAssistAnalyzeRequest): Prom
   )
 }
 
-export async function getRecorderStatus(): Promise<RecorderControlResult> {
-  return sendBackgroundMessage<RecorderControlResult>(
+export async function getRecorderStatus(): Promise<ChunkingControlResult> {
+  return sendBackgroundMessage<ChunkingControlResult>(
     { type: 'get_recorder_status' },
-    'Unable to reach the EyebeamAI recorder.',
+    'Unable to reach the EyebeamAI chunking service.',
   )
 }
 
@@ -40,8 +40,8 @@ export async function startLiveCallAssist(
   callId: string,
   agentId: string,
   authToken: string,
-): Promise<RecorderControlResult> {
-  return sendBackgroundMessage<RecorderControlResult>(
+): Promise<ChunkingControlResult> {
+  return sendBackgroundMessage<ChunkingControlResult>(
     {
       type: 'start_live_call_assist',
       sessionId,
@@ -53,22 +53,22 @@ export async function startLiveCallAssist(
   )
 }
 
-export async function stopLiveCallAssist(sessionId: string): Promise<RecorderControlResult> {
-  return sendBackgroundMessage<RecorderControlResult>(
+export async function stopLiveCallAssist(sessionId: string): Promise<ChunkingControlResult> {
+  return sendBackgroundMessage<ChunkingControlResult>(
     { type: 'stop_live_call_assist', sessionId },
     'Unable to stop the live EyebeamAI call assist session.',
   )
 }
 
-export async function pauseLiveCallAssist(sessionId: string): Promise<RecorderControlResult> {
-  return sendBackgroundMessage<RecorderControlResult>(
+export async function pauseLiveCallAssist(sessionId: string): Promise<ChunkingControlResult> {
+  return sendBackgroundMessage<ChunkingControlResult>(
     { type: 'pause_live_call_assist', sessionId },
     'Unable to pause the live EyebeamAI STT session.',
   )
 }
 
-export async function resumeLiveCallAssist(sessionId: string): Promise<RecorderControlResult> {
-  return sendBackgroundMessage<RecorderControlResult>(
+export async function resumeLiveCallAssist(sessionId: string): Promise<ChunkingControlResult> {
+  return sendBackgroundMessage<ChunkingControlResult>(
     { type: 'resume_live_call_assist', sessionId },
     'Unable to resume the live EyebeamAI STT session.',
   )

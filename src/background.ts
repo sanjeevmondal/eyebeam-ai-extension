@@ -10,7 +10,7 @@ import type {
   LiveCallAssistSessionStateEvent,
   LogoutResult,
   LoginResult,
-  RecorderControlResult,
+  ChunkingControlResult,
   SttResetResult,
   TabCaptureStateResult,
 } from './shared/types'
@@ -35,8 +35,10 @@ function getErrorMessage(error: unknown, fallback: string): string {
 const RECORDER_CONTROL_BASE_URL = DEFAULT_RECORDER_CONTROL_BASE_URL
 const EYEBEAM_CONTROL_WS_URL = DEFAULT_EYEBEAM_WS_URL
 
-type RecorderSnapshotWire = Partial<RecorderControlResult['recording']> & {
+type RecorderSnapshotWire = Partial<ChunkingControlResult['chunking']> & {
+  isRecording?: boolean
   ischunking?: boolean
+  secondsRecorded?: number
   secondschunked?: number
 }
 
@@ -47,17 +49,17 @@ type RecorderControlWire = {
   chunking?: RecorderSnapshotWire
 }
 
-function normalizeRecorderControlResult(payload: RecorderControlWire): RecorderControlResult {
+function normalizeRecorderControlResult(payload: RecorderControlWire): ChunkingControlResult {
   const snapshot = payload.recording ?? payload.chunking ?? {}
 
   return {
     ok: payload.ok ?? true,
     message: payload.message || 'EyebeamAI live control request completed.',
-    recording: {
-      isRecording: snapshot.isRecording ?? snapshot.ischunking ?? false,
+    chunking: {
+      isChunking: snapshot.isChunking ?? snapshot.isRecording ?? snapshot.ischunking ?? false,
       isPaused: snapshot.isPaused ?? false,
       sessionId: snapshot.sessionId ?? '',
-      secondsRecorded: snapshot.secondsRecorded ?? snapshot.secondschunked ?? 0,
+      secondsChunked: snapshot.secondsChunked ?? snapshot.secondsRecorded ?? snapshot.secondschunked ?? 0,
       selectedDevice: snapshot.selectedDevice ?? '',
       availableDevices: snapshot.availableDevices ?? [],
       serverUrl: snapshot.serverUrl ?? null,
@@ -94,8 +96,8 @@ async function fetchRecorderJson<T>(path: string, init?: RequestInit): Promise<T
   return payload
 }
 
-async function getRecorderStatus(): Promise<RecorderControlResult> {
-  return fetchRecorderJson<RecorderControlResult>('/status')
+async function getRecorderStatus(): Promise<ChunkingControlResult> {
+  return fetchRecorderJson<ChunkingControlResult>('/status')
 }
 
 function buildBackendSessionWebSocketUrlWithToken(
@@ -268,7 +270,7 @@ async function openLiveTranscriptSubscription(sessionId: string, tabId: number):
   })
 }
 
-async function sendEyebeamLiveControlMessage(payload: Record<string, unknown>): Promise<RecorderControlResult> {
+async function sendEyebeamLiveControlMessage(payload: Record<string, unknown>): Promise<ChunkingControlResult> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(EYEBEAM_CONTROL_WS_URL)
     let settled = false
@@ -298,7 +300,7 @@ async function sendEyebeamLiveControlMessage(payload: Record<string, unknown>): 
           type?: string
           ok?: boolean
           message?: string
-          recording?: RecorderControlResult['recording']
+          chunking?: ChunkingControlResult['chunking']
           code?: string
         }
         if (message.type === 'session.error') {
@@ -337,7 +339,7 @@ async function startLiveCallAssist(
   agentId: string,
   authToken: string,
   tabId: number,
-): Promise<RecorderControlResult> {
+): Promise<ChunkingControlResult> {
   const backendUrl = await getStoredBackendUrl()
   const result = await sendEyebeamLiveControlMessage({
     type: 'session.start',
@@ -364,7 +366,7 @@ async function startLiveCallAssist(
   return result
 }
 
-async function stopLiveCallAssist(sessionId: string): Promise<RecorderControlResult> {
+async function stopLiveCallAssist(sessionId: string): Promise<ChunkingControlResult> {
   if (activeLiveTranscriptSessionId === sessionId) {
     closeLiveTranscriptSubscription()
   }
@@ -426,7 +428,7 @@ async function closeBackendLiveSession(sessionId: string): Promise<LiveCallAssis
   )
 }
 
-async function pauseLiveCallAssist(sessionId: string): Promise<RecorderControlResult> {
+async function pauseLiveCallAssist(sessionId: string): Promise<ChunkingControlResult> {
   const [recorderResult] = await Promise.all([
     sendEyebeamLiveControlMessage({
       type: 'session.pause',
@@ -437,7 +439,7 @@ async function pauseLiveCallAssist(sessionId: string): Promise<RecorderControlRe
   return recorderResult
 }
 
-async function resumeLiveCallAssist(sessionId: string): Promise<RecorderControlResult> {
+async function resumeLiveCallAssist(sessionId: string): Promise<ChunkingControlResult> {
   const [recorderResult] = await Promise.all([
     sendEyebeamLiveControlMessage({
       type: 'session.resume',
@@ -857,7 +859,7 @@ chrome.runtime.onMessage.addListener(
         | BackgroundResponse<HealthResult>
         | BackgroundResponse<LoginResult>
         | BackgroundResponse<LogoutResult>
-        | BackgroundResponse<RecorderControlResult>
+        | BackgroundResponse<ChunkingControlResult>
         | BackgroundResponse<TabCaptureStateResult>
     ) => void,
   ) => {

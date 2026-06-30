@@ -37,8 +37,8 @@ interface OverlayViewActions {
   onRefetchLead: () => void
   onTogglePitchAccordion: () => void
   onToggleCallAssistAccordion: () => void
-  onCallAssistStartRecording: () => void
-  onCallAssistStopRecording: () => void
+  onCallAssistStartChunking: () => void
+  onCallAssistStopChunking: () => void
   onCallAssistPauseToggle: () => void
   onCallAssistReset: () => void
   onCallAssistAnalyze: () => void
@@ -277,10 +277,10 @@ function AuthenticatedOverlayBody({
           showHeader={false}
           transcript={state.callAssistTranscript}
           transcriptEvents={state.callAssistTranscriptEvents}
-          recordingStatus={state.callAssistRecordingStatus}
+          chunkingStatus={state.callAssistChunkingStatus}
           currentCallId={state.callAssistCallId}
-          onStartRecording={actions.onCallAssistStartRecording}
-          onStopRecording={actions.onCallAssistStopRecording}
+          onStartChunking={actions.onCallAssistStartChunking}
+          onStopChunking={actions.onCallAssistStopChunking}
           onPauseToggle={actions.onCallAssistPauseToggle}
           onReset={actions.onCallAssistReset}
           onAnalyze={actions.onCallAssistAnalyze}

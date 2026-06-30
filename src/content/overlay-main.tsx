@@ -2,13 +2,13 @@ import { createRoot, type Root } from 'react-dom/client'
 import { saveGeneratePitchPath } from '../shared/storage'
 import type {
   BackgroundResponse,
+  ChunkingControlResult,
+  ChunkingStatusSnapshot,
   ExtensionState,
   LeadPayload,
   LiveCallAssistEvent,
   LoginResult,
   LogoutResult,
-  RecorderControlResult,
-  RecorderStatusSnapshot,
 } from '../shared/types'
 import {
   analyzeCallAssist,
@@ -62,13 +62,13 @@ function ensureCaptureSessionForLead(
 }
 
 function applyCaptureStatus(
-  status: OverlayState['callAssistRecordingStatus'],
+  status: OverlayState['callAssistChunkingStatus'],
   message: string,
   error = '',
 ): void {
   updateOverlay({
-    callAssistRecordingStatus: status,
-    callAssistRecordingMessage: message,
+    callAssistChunkingStatus: status,
+    callAssistChunkingMessage: message,
     callAssistError: error || (status === 'error' ? message : ''),
   })
 }
@@ -82,18 +82,18 @@ function resetCallAssistState(resultMessage = 'Start live capture in the panel, 
     callAssistGuidance: null,
     callAssistCallId: '',
     callAssistLeadSnapshot: null,
-    callAssistRecordingStatus: 'idle',
-    callAssistRecordingMessage: 'Ready to stream through the EyebeamAI desktop app.',
+    callAssistChunkingStatus: 'idle',
+    callAssistChunkingMessage: 'Ready to stream through the EyebeamAI desktop app.',
     callAssistResultMessage: resultMessage,
   })
 }
 
-function buildRecorderMessage(snapshot: RecorderStatusSnapshot): string {
-  if (snapshot.isRecording && snapshot.isPaused) {
+function buildChunkingMessage(snapshot: ChunkingStatusSnapshot): string {
+  if (snapshot.isChunking && snapshot.isPaused) {
     return 'EyebeamAI paused the live capture session.'
   }
 
-  if (snapshot.isRecording) {
+  if (snapshot.isChunking) {
     return `EyebeamAI is capturing live audio from ${snapshot.selectedDevice || 'the selected source'}.`
   }
 
@@ -104,16 +104,16 @@ function buildRecorderMessage(snapshot: RecorderStatusSnapshot): string {
   return 'Ready to stream through the EyebeamAI desktop app.'
 }
 
-function syncRecorderSnapshot(
-  response: RecorderControlResult,
+function syncChunkingSnapshot(
+  response: ChunkingControlResult,
   leadSnapshot?: LeadPayload | null,
-): RecorderStatusSnapshot {
-  const snapshot = response.recording
+): ChunkingStatusSnapshot {
+  const snapshot = response.chunking
 
-  const nextStatus: OverlayState['callAssistRecordingStatus'] = snapshot.isRecording
+  const nextStatus: OverlayState['callAssistChunkingStatus'] = snapshot.isChunking
     ? snapshot.isPaused
       ? 'paused'
-      : 'recording'
+      : 'chunking'
     : snapshot.sessionId
       ? 'stopped'
       : 'idle'
@@ -121,15 +121,15 @@ function syncRecorderSnapshot(
   updateOverlay({
     callAssistCallId: snapshot.sessionId || overlayState.callAssistCallId,
     callAssistLeadSnapshot: leadSnapshot ?? overlayState.callAssistLeadSnapshot,
-    callAssistRecordingStatus: nextStatus,
-    callAssistRecordingMessage: buildRecorderMessage(snapshot),
+    callAssistChunkingStatus: nextStatus,
+    callAssistChunkingMessage: buildChunkingMessage(snapshot),
   })
-  console.info('[stt][overlay][recorder-snapshot]', {
+  console.info('[stt][overlay][chunking-snapshot]', {
     sessionId: snapshot.sessionId,
-    isRecording: snapshot.isRecording,
+    isChunking: snapshot.isChunking,
     isPaused: snapshot.isPaused,
     nextStatus,
-    secondsRecorded: snapshot.secondsRecorded,
+    secondsChunked: snapshot.secondsChunked,
     selectedDevice: snapshot.selectedDevice,
     syncedAtMs: Date.now(),
   })
@@ -142,7 +142,7 @@ function isInteractiveTarget(target: Element): boolean {
 }
 
 function hasActiveCallAssistCapture(): boolean {
-  return overlayState.callAssistRecordingStatus === 'recording' || overlayState.callAssistRecordingStatus === 'paused'
+  return overlayState.callAssistChunkingStatus === 'chunking' || overlayState.callAssistChunkingStatus === 'paused'
 }
 
 function cleanupOverlayDrag(): void {
@@ -269,8 +269,8 @@ async function handleCallAssistStartRecording(): Promise<void> {
   if (!overlayState.lead) {
     applyCaptureStatus(
       'error',
-      'Waiting for an active lead before starting recording.',
-      'A detected VICIdial lead is required before audio recording starts.',
+      'Waiting for an active lead before starting chunking.',
+      'A detected VICIdial lead is required before live chunking starts.',
     )
     return
   }
@@ -300,9 +300,9 @@ async function handleCallAssistStartRecording(): Promise<void> {
       overlayState.authUserId || overlayState.loginUserId,
       overlayState.authToken,
     )
-    const snapshot = syncRecorderSnapshot(response, session.leadSnapshot)
+    const snapshot = syncChunkingSnapshot(response, session.leadSnapshot)
     if (snapshot.sessionId && snapshot.sessionId !== session.callId) {
-      throw new Error('Recorder is already attached to a different session. Stop it before starting a new live call assist capture.')
+      throw new Error('Chunking is already attached to a different session. Stop it before starting a new live call assist capture.')
     }
   } catch (error) {
     console.info('[stt][overlay][start-failed]', {
@@ -329,7 +329,7 @@ async function handleCallAssistStopRecording(): Promise<void> {
 
   try {
     const response = await stopLiveCallAssist(overlayState.callAssistCallId)
-    syncRecorderSnapshot(response, overlayState.callAssistLeadSnapshot ?? overlayState.lead)
+    syncChunkingSnapshot(response, overlayState.callAssistLeadSnapshot ?? overlayState.lead)
     updateOverlay({
       callAssistResultMessage:
         'Live capture stopped. The live transcript collected so far is ready for analysis.',
@@ -351,19 +351,19 @@ async function handleCallAssistStopRecording(): Promise<void> {
 async function handleCallAssistPauseToggle(): Promise<void> {
   console.info('[stt][overlay][pause-toggle-request]', {
     sessionId: overlayState.callAssistCallId,
-    currentStatus: overlayState.callAssistRecordingStatus,
+    currentStatus: overlayState.callAssistChunkingStatus,
     requestedAtMs: Date.now(),
   })
   if (!overlayState.callAssistCallId) {
     applyCaptureStatus(
       'error',
-      'Start a recording first so EyebeamAI can create a call assist session.',
+      'Start chunking first so EyebeamAI can create a call assist session.',
       'A live call assist session is required before STT can be paused.',
     )
     return
   }
 
-  const wasPaused = overlayState.callAssistRecordingStatus === 'paused'
+  const wasPaused = overlayState.callAssistChunkingStatus === 'paused'
   applyCaptureStatus(
     'requesting',
     wasPaused ? 'Resuming EyebeamAI STT...' : 'Pausing EyebeamAI STT...',
@@ -373,7 +373,7 @@ async function handleCallAssistPauseToggle(): Promise<void> {
     const response = wasPaused
       ? await resumeLiveCallAssist(overlayState.callAssistCallId)
       : await pauseLiveCallAssist(overlayState.callAssistCallId)
-    syncRecorderSnapshot(response, overlayState.callAssistLeadSnapshot ?? overlayState.lead)
+    syncChunkingSnapshot(response, overlayState.callAssistLeadSnapshot ?? overlayState.lead)
     console.info('[stt][overlay][pause-toggle-complete]', {
       sessionId: overlayState.callAssistCallId,
       wasPaused,
@@ -382,8 +382,8 @@ async function handleCallAssistPauseToggle(): Promise<void> {
     updateOverlay({
       callAssistResultMessage: wasPaused
         ? 'STT resumed. Live transcript updates will continue as new chunks finish transcribing.'
-        : 'STT paused. Recording session is still open, but no new transcript chunks will be sent.',
-      })
+        : 'STT paused. The chunking session is still open, but no new transcript chunks will be sent.',
+    })
   } catch (error) {
     console.info('[stt][overlay][pause-toggle-failed]', {
       sessionId: overlayState.callAssistCallId,
@@ -403,7 +403,7 @@ async function handleCallAssistAnalyze(): Promise<void> {
   const analysisLead = overlayState.callAssistLeadSnapshot ?? overlayState.lead
   console.info('[stt][overlay][analyze-request]', {
     sessionId: overlayState.callAssistCallId,
-    recordingStatus: overlayState.callAssistRecordingStatus,
+    recordingStatus: overlayState.callAssistChunkingStatus,
     transcriptChars: overlayState.callAssistTranscript.length,
     eventCount: overlayState.callAssistTranscriptEvents.length,
     requestedAtMs: Date.now(),
@@ -420,7 +420,7 @@ async function handleCallAssistAnalyze(): Promise<void> {
   if (!overlayState.callAssistCallId) {
     updateOverlay({
       callAssistStatus: 'error',
-      callAssistError: 'Start a recording first so EyebeamAI can create a call assist session.',
+      callAssistError: 'Start chunking first so EyebeamAI can create a call assist session.',
     })
     return
   }
@@ -429,7 +429,7 @@ async function handleCallAssistAnalyze(): Promise<void> {
     if (hasActiveCallAssistCapture()) {
       applyCaptureStatus('requesting', 'Stopping EyebeamAI live capture before analysis...')
       const stopResponse = await stopLiveCallAssist(overlayState.callAssistCallId)
-      syncRecorderSnapshot(stopResponse, analysisLead)
+      syncChunkingSnapshot(stopResponse, analysisLead)
     }
 
     updateOverlay({
@@ -448,7 +448,7 @@ async function handleCallAssistAnalyze(): Promise<void> {
     })
 
     if (!transcript) {
-      throw new Error('The backend could not produce a transcript from the uploaded recording.')
+      throw new Error('The backend could not produce a transcript from the uploaded chunks.')
     }
 
     updateOverlay({
@@ -474,7 +474,7 @@ async function handleCallAssistAnalyze(): Promise<void> {
 async function handleCallAssistReset(): Promise<void> {
   console.info('[stt][overlay][reset-request]', {
     sessionId: overlayState.callAssistCallId,
-    currentStatus: overlayState.callAssistRecordingStatus,
+    currentStatus: overlayState.callAssistChunkingStatus,
     transcriptChars: overlayState.callAssistTranscript.length,
     requestedAtMs: Date.now(),
   })
@@ -569,10 +569,10 @@ function renderOverlay(): void {
         onToggleCallAssistAccordion: () => {
           updateOverlay({ isCallAssistAccordionOpen: !overlayState.isCallAssistAccordionOpen })
         },
-        onCallAssistStartRecording: () => {
+        onCallAssistStartChunking: () => {
           void handleCallAssistStartRecording()
         },
-        onCallAssistStopRecording: () => {
+        onCallAssistStopChunking: () => {
           void handleCallAssistStopRecording()
         },
         onCallAssistPauseToggle: () => {
@@ -619,8 +619,8 @@ export async function signOutOverlay(): Promise<void> {
     callAssistGuidance: null,
     callAssistCallId: '',
     callAssistLeadSnapshot: null,
-    callAssistRecordingStatus: 'idle',
-    callAssistRecordingMessage: 'Ready to stream through the EyebeamAI desktop app.',
+    callAssistChunkingStatus: 'idle',
+    callAssistChunkingMessage: 'Ready to stream through the EyebeamAI desktop app.',
     callAssistResultMessage: response.ok
       ? 'Start live capture in the panel, stop when the call segment is ready, then click Analyze.'
       : `Signed out locally. ${response.error || 'Backend logout did not complete cleanly.'}`,
@@ -634,11 +634,11 @@ export function applyLiveCallAssistEvent(event: LiveCallAssistEvent): void {
       status: event.status,
       appliedAtMs: Date.now(),
     })
-    if (event.status === 'recording') {
+    if (event.status === 'recording' || event.status === 'chunking') {
       updateOverlay({
         callAssistCallId: event.sessionId || overlayState.callAssistCallId,
-        callAssistRecordingStatus: 'recording',
-        callAssistRecordingMessage: 'EyebeamAI is recording and streaming audio live.',
+        callAssistChunkingStatus: 'chunking',
+        callAssistChunkingMessage: 'EyebeamAI is chunking and streaming audio live.',
         callAssistError: '',
         callAssistResultMessage: 'Live transcript will appear automatically as backend chunks finish transcribing.',
       })
@@ -648,8 +648,8 @@ export function applyLiveCallAssistEvent(event: LiveCallAssistEvent): void {
     if (event.status === 'paused') {
       updateOverlay({
         callAssistCallId: event.sessionId || overlayState.callAssistCallId,
-        callAssistRecordingStatus: 'paused',
-        callAssistRecordingMessage: 'EyebeamAI STT is paused.',
+        callAssistChunkingStatus: 'paused',
+        callAssistChunkingMessage: 'EyebeamAI STT is paused.',
         callAssistError: '',
         callAssistResultMessage: 'STT paused. Resume when you want live transcript updates to continue.',
       })
@@ -658,8 +658,8 @@ export function applyLiveCallAssistEvent(event: LiveCallAssistEvent): void {
 
     if (event.status === 'stopped') {
       updateOverlay({
-        callAssistRecordingStatus: overlayState.callAssistCallId ? 'stopped' : 'idle',
-        callAssistRecordingMessage: overlayState.callAssistCallId
+        callAssistChunkingStatus: overlayState.callAssistCallId ? 'stopped' : 'idle',
+        callAssistChunkingMessage: overlayState.callAssistCallId
           ? 'EyebeamAI stopped. The live transcript is complete for this session.'
           : 'EyebeamAI stopped.',
       })
@@ -707,14 +707,14 @@ export function applyLiveCallAssistEvent(event: LiveCallAssistEvent): void {
     callAssistStatus: 'error',
     callAssistError: event.message,
     callAssistResultMessage: event.message,
-    callAssistRecordingStatus:
-      overlayState.callAssistRecordingStatus === 'requesting' ? 'error' : overlayState.callAssistRecordingStatus,
+    callAssistChunkingStatus:
+      overlayState.callAssistChunkingStatus === 'requesting' ? 'error' : overlayState.callAssistChunkingStatus,
   })
 }
 
 void getRecorderStatus()
   .then((response) => {
-    syncRecorderSnapshot(response)
+    syncChunkingSnapshot(response)
   })
   .catch(() => {
     // Ignore startup recorder checks when the local desktop app is not running yet.
@@ -745,7 +745,7 @@ export function updateOverlay(nextState: Partial<OverlayState>): void {
           callAssistGuidance: null,
           callAssistResultMessage:
             overlayState.callAssistCallId || hasActiveCallAssistCapture()
-              ? 'Lead changed. The current EyebeamAI recording session is still attached to the earlier lead until you start a new one.'
+              ? 'Lead changed. The current EyebeamAI chunking session is still attached to the earlier lead until you start a new one.'
               : 'Start live capture in the panel, stop when the call segment is ready, then click Analyze.',
         }
       : {}),
