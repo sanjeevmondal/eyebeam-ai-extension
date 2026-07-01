@@ -107,20 +107,6 @@ export function buildCallAssistCallId(lead: LeadPayload | null, userId = ''): st
   return `${safeUserId || 'agent'}-${safeBase || 'manual-call'}-${uniqueId}`
 }
 
-function extractDomainName(value: string): string {
-  const cleaned = value.trim()
-  if (!cleaned) {
-    return ''
-  }
-
-  try {
-    const normalized = cleaned.includes('://') ? cleaned : `https://${cleaned}`
-    return new URL(normalized).hostname.replace(/^www\./, '')
-  } catch {
-    return cleaned.replace(/^www\./, '')
-  }
-}
-
 function normalizeTranscriptText(value: string): string {
   return value.replace(/\s+/g, ' ').trim()
 }
@@ -142,7 +128,6 @@ function joinTranscriptParts(parts: string[]): string {
 }
 
 export function buildCallAssistRequest(state: OverlayState): CallAssistAnalyzeRequest {
-  const lead = state.callAssistLeadSnapshot ?? state.lead ?? buildLeadFallback()
   const cutoffMs = Date.now() - 3 * 60 * 1000
   const recentEvents = state.callAssistTranscriptEvents.filter((event) => event.receivedAtMs >= cutoffMs)
   const clientTranscriptParts = recentEvents
@@ -159,11 +144,7 @@ export function buildCallAssistRequest(state: OverlayState): CallAssistAnalyzeRe
     .trim() || state.callAssistTranscript.trim()
 
   return {
-    domainName: extractDomainName(lead.website || lead.sourceUrl),
     transcript,
-    clientTranscript,
-    callId: state.callAssistCallId || buildCallAssistCallId(lead, state.authUserId || state.loginUserId),
-    agentId: state.authUserId || state.loginUserId,
   }
 }
 

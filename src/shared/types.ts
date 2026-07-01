@@ -78,11 +78,7 @@ export interface GeneratePitchResult {
 }
 
 export interface CallAssistAnalyzeRequest {
-  domainName: string
   transcript: string
-  clientTranscript?: string
-  callId: string
-  agentId: string
 }
 
 export interface CallAssistSuggestion {

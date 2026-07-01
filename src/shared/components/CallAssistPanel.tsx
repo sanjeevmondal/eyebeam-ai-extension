@@ -50,7 +50,7 @@ export default function CallAssistPanel({
   chunkingStatus,
   currentCallId,
   onStartChunking,
-  // onStopChunking,
+  onStopChunking,
   onPauseToggle,
   onReset,
   onAnalyze,
@@ -70,7 +70,7 @@ export default function CallAssistPanel({
     chunkingStatus !== 'paused' &&
     chunkingStatus !== 'requesting'
   const canPause = (chunkingStatus === 'chunking' || chunkingStatus === 'paused') && Boolean(onPauseToggle)
-  // const canStop = chunkingStatus === 'chunking'
+  const canStop = (chunkingStatus === 'chunking' || chunkingStatus === 'paused') && Boolean(onStopChunking)
   const canReset = chunkingStatus !== 'requesting' && Boolean(onReset)
   const canAnalyze =
     !isAnalyzing &&
@@ -155,14 +155,14 @@ export default function CallAssistPanel({
         >
           Reset STT
         </button>
-        {/* <button
+        <button
           type="button"
           className="secondary-button"
           disabled={!canStop}
           onClick={onStopChunking}
         >
-          Stop Chunking
-        </button> */}
+          Stop STT
+        </button>
         <button
           type="button"
           className="primary-button"
