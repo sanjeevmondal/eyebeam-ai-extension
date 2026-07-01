@@ -841,13 +841,13 @@ export const OVERLAY_STYLES = `
     color: #64748b;
     font-weight: 700;
   }
-  .assist-recorder-row {
+  .assist-capture-row {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
     align-items: center;
   }
-  .assist-recorder-meta {
+  .assist-capture-meta {
     display: flex;
     flex-wrap: wrap;
     gap: 8px 12px;
@@ -878,7 +878,7 @@ export const OVERLAY_STYLES = `
   .assist-dot-requesting {
     background: #f59e0b;
   }
-  .assist-dot-recording {
+  .assist-dot-streaming {
     background: #ef4444;
     box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.12);
   }

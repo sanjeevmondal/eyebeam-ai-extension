@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
-import type { BackgroundResponse, HealthResult, LogoutResult, TabCaptureStateResult } from '../shared/types'
+import type { BackgroundResponse, HealthResult, LogoutResult } from '../shared/types'
 import BackendPanel from './components/BackendPanel'
-import CapturePanel from './components/CapturePanel'
 // import GeminiResponsePanel from './components/GeminiResponsePanel'
 // import LeadPanel from './components/LeadPanel'
 import LoginPanel from './components/LoginPanel'
@@ -23,73 +22,6 @@ function isHealthyResponse(response: HealthResult | undefined): response is Heal
 export default function Popup() {
   const { state } = useExtensionState()
   const [health, setHealth] = useState<HealthStatus>(INITIAL_HEALTH_STATUS)
-  const [capture, setCapture] = useState<TabCaptureStateResult>({
-    success: true,
-    status: 'idle',
-    tabId: null,
-    error: '',
-  })
-  const [captureBusy, setCaptureBusy] = useState(false)
-
-  const syncCaptureState = async () => {
-    const response = (await chrome.runtime.sendMessage({
-      type: 'get_tab_capture_state',
-    })) as BackgroundResponse<TabCaptureStateResult>
-
-    if (!response.ok) {
-      throw new Error(response.error || 'Unable to read tab capture state.')
-    }
-
-    setCapture(response.result)
-  }
-
-  const startCapture = async () => {
-    setCaptureBusy(true)
-    try {
-      const response = (await chrome.runtime.sendMessage({
-        type: 'start_tab_capture',
-      })) as BackgroundResponse<TabCaptureStateResult>
-
-      if (!response.ok) {
-        throw new Error(response.error || 'Unable to start tab capture.')
-      }
-
-      setCapture(response.result)
-    } catch (error) {
-      setCapture({
-        success: true,
-        status: 'error',
-        tabId: capture.tabId,
-        error: error instanceof Error ? error.message : 'Unable to start tab capture.',
-      })
-    } finally {
-      setCaptureBusy(false)
-    }
-  }
-
-  const stopCapture = async () => {
-    setCaptureBusy(true)
-    try {
-      const response = (await chrome.runtime.sendMessage({
-        type: 'stop_tab_capture',
-      })) as BackgroundResponse<TabCaptureStateResult>
-
-      if (!response.ok) {
-        throw new Error(response.error || 'Unable to stop tab capture.')
-      }
-
-      setCapture(response.result)
-    } catch (error) {
-      setCapture({
-        success: true,
-        status: 'error',
-        tabId: capture.tabId,
-        error: error instanceof Error ? error.message : 'Unable to stop tab capture.',
-      })
-    } finally {
-      setCaptureBusy(false)
-    }
-  }
 
   const checkBackend = async () => {
     setHealth({
@@ -144,22 +76,6 @@ export default function Popup() {
     }
   }
 
-  useEffect(() => {
-    if (typeof chrome === 'undefined' || !state.isAuthenticated) {
-      return
-    }
-
-    const timerId = window.setTimeout(() => {
-      void syncCaptureState().catch(() => {
-        // Ignore popup hydration failures and let the user refresh manually.
-      })
-    }, 0)
-
-    return () => {
-      window.clearTimeout(timerId)
-    }
-  }, [state.isAuthenticated])
-
   return (
     <main className="popup-shell">
       {state.isAuthenticated ? (
@@ -175,19 +91,6 @@ export default function Popup() {
             health={health}
             onCheckBackend={checkBackend}
             onSignOut={signOut}
-          />
-          <CapturePanel
-            capture={capture}
-            busy={captureBusy}
-            onStart={() => {
-              void startCapture()
-            }}
-            onStop={() => {
-              void stopCapture()
-            }}
-            onRefresh={() => {
-              void syncCaptureState()
-            }}
           />
           {/* <LeadPanel lead={state.currentLead} /> */}
           {/* <PitchPanel

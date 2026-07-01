@@ -7,7 +7,7 @@ import type {
 } from '../../shared/types'
 
 async function sendBackgroundMessage<T>(
-  message: Record<string, unknown>,
+  message: { [key: string]: unknown },
   fallback: string,
 ): Promise<T> {
   const response = (await chrome.runtime.sendMessage(message)) as BackgroundResponse<T>
@@ -28,9 +28,9 @@ export async function analyzeCallAssist(payload: CallAssistAnalyzeRequest): Prom
   )
 }
 
-export async function getRecorderStatus(): Promise<ChunkingControlResult> {
+export async function getCaptureStatus(): Promise<ChunkingControlResult> {
   return sendBackgroundMessage<ChunkingControlResult>(
-    { type: 'get_recorder_status' },
+    { type: 'get_capture_status' },
     'Unable to reach the EyebeamAI chunking service.',
   )
 }

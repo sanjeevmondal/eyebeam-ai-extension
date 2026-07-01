@@ -4,7 +4,7 @@ import { DEFAULT_EXTENSION_STATE } from '../../shared/constants'
 import { syncRuntimeExtensionState } from '../../shared/storage'
 import type { ExtensionState } from '../../shared/types'
 
-type StorageChangeMap = Record<string, { newValue?: unknown }>
+type StorageChangeMap = { [key: string]: { newValue?: unknown } }
 
 export function useExtensionState() {
   const [state, setState] = useState<ExtensionState>(DEFAULT_EXTENSION_STATE)
@@ -28,7 +28,7 @@ export function useExtensionState() {
         const nextState = { ...currentState }
 
         for (const [key, value] of Object.entries(changes)) {
-          ;(nextState as Record<string, unknown>)[key] = value.newValue
+          ;(nextState as { [key: string]: unknown })[key] = value.newValue
         }
 
         return nextState

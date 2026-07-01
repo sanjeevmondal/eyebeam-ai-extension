@@ -1,13 +1,14 @@
 import type { ExtensionState } from './types'
 
 const ENV_BACKEND_URL = import.meta.env.VITE_BACKEND_URL?.trim()
-const ENV_RECORDER_CONTROL_BASE_URL = import.meta.env.VITE_RECORDER_CONTROL_BASE_URL?.trim()
+const ENV_CAPTURE_CONTROL_BASE_URL =
+  import.meta.env.VITE_CAPTURE_CONTROL_BASE_URL?.trim()
 const ENV_EYEBEAM_WS_URL = import.meta.env.VITE_EYEBEAM_WS_URL?.trim()
 
 export const DEFAULT_BACKEND_URL =
   ENV_BACKEND_URL?.replace(/\/+$/, '') || 'http://127.0.0.1:8765'
-export const DEFAULT_RECORDER_CONTROL_BASE_URL =
-  ENV_RECORDER_CONTROL_BASE_URL?.replace(/\/+$/, '') || 'http://127.0.0.1:8765'
+export const DEFAULT_CAPTURE_CONTROL_BASE_URL =
+  ENV_CAPTURE_CONTROL_BASE_URL?.replace(/\/+$/, '') || 'http://127.0.0.1:8765'
 export const DEFAULT_EYEBEAM_WS_URL = ENV_EYEBEAM_WS_URL?.trim() || 'ws://127.0.0.1:8765/ws/control'
 export const DEFAULT_GENERATE_PITCH_PATH = '/generate-pitch-v2' as const
 export const HARDCODED_EXTENSION_USERS = [

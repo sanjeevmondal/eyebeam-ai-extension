@@ -12,10 +12,9 @@ import type {
   LoginResult,
   ChunkingControlResult,
   SttResetResult,
-  TabCaptureStateResult,
 } from './shared/types'
 import { fetchBackendJson } from './shared/backend'
-import { DEFAULT_EYEBEAM_WS_URL, DEFAULT_RECORDER_CONTROL_BASE_URL } from './shared/constants'
+import { DEFAULT_CAPTURE_CONTROL_BASE_URL, DEFAULT_EYEBEAM_WS_URL } from './shared/constants'
 import { formatGeminiResponse } from './shared/geminiPresentation'
 import { buildPitchLeadPayload } from './shared/leadPresentation'
 import {
@@ -32,34 +31,34 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
 }
 
-const RECORDER_CONTROL_BASE_URL = DEFAULT_RECORDER_CONTROL_BASE_URL
+const CAPTURE_CONTROL_BASE_URL = DEFAULT_CAPTURE_CONTROL_BASE_URL
 const EYEBEAM_CONTROL_WS_URL = DEFAULT_EYEBEAM_WS_URL
 
-type RecorderSnapshotWire = Partial<ChunkingControlResult['chunking']> & {
-  isRecording?: boolean
+type CaptureSnapshotWire = Partial<ChunkingControlResult['chunking']> & {
+  isStreaming?: boolean
   ischunking?: boolean
-  secondsRecorded?: number
+  secondsStreamed?: number
   secondschunked?: number
 }
 
-type RecorderControlWire = {
+type CaptureControlWire = {
   ok?: boolean
   message?: string
-  recording?: RecorderSnapshotWire
-  chunking?: RecorderSnapshotWire
+  streaming?: CaptureSnapshotWire
+  chunking?: CaptureSnapshotWire
 }
 
-function normalizeRecorderControlResult(payload: RecorderControlWire): ChunkingControlResult {
-  const snapshot = payload.recording ?? payload.chunking ?? {}
+function normalizeCaptureControlResult(payload: CaptureControlWire): ChunkingControlResult {
+  const snapshot = payload.streaming ?? payload.chunking ?? {}
 
   return {
     ok: payload.ok ?? true,
     message: payload.message || 'EyebeamAI live control request completed.',
     chunking: {
-      isChunking: snapshot.isChunking ?? snapshot.isRecording ?? snapshot.ischunking ?? false,
+      isChunking: snapshot.isChunking ?? snapshot.isStreaming ?? snapshot.ischunking ?? false,
       isPaused: snapshot.isPaused ?? false,
       sessionId: snapshot.sessionId ?? '',
-      secondsChunked: snapshot.secondsChunked ?? snapshot.secondsRecorded ?? snapshot.secondschunked ?? 0,
+      secondsChunked: snapshot.secondsChunked ?? snapshot.secondsStreamed ?? snapshot.secondschunked ?? 0,
       selectedDevice: snapshot.selectedDevice ?? '',
       availableDevices: snapshot.availableDevices ?? [],
       serverUrl: snapshot.serverUrl ?? null,
@@ -68,12 +67,12 @@ function normalizeRecorderControlResult(payload: RecorderControlWire): ChunkingC
   }
 }
 
-async function fetchRecorderJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${RECORDER_CONTROL_BASE_URL}${path}`, init)
+async function fetchCaptureJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${CAPTURE_CONTROL_BASE_URL}${path}`, init)
   const contentType = response.headers.get('content-type') ?? ''
 
   if (!response.ok) {
-    let message = `EyebeamAI recorder request failed with ${response.status}`
+    let message = `EyebeamAI capture request failed with ${response.status}`
     if (contentType.includes('application/json')) {
       const payload = (await response.json()) as { error?: string }
       if (payload.error) {
@@ -91,13 +90,13 @@ async function fetchRecorderJson<T>(path: string, init?: RequestInit): Promise<T
 
   const payload = (await response.json()) as T
   if (path === '/status') {
-    return normalizeRecorderControlResult(payload as RecorderControlWire) as T
+    return normalizeCaptureControlResult(payload as CaptureControlWire) as T
   }
   return payload
 }
 
-async function getRecorderStatus(): Promise<ChunkingControlResult> {
-  return fetchRecorderJson<ChunkingControlResult>('/status')
+async function getCaptureStatus(): Promise<ChunkingControlResult> {
+  return fetchCaptureJson<ChunkingControlResult>('/status')
 }
 
 function buildBackendSessionWebSocketUrlWithToken(
@@ -270,7 +269,7 @@ async function openLiveTranscriptSubscription(sessionId: string, tabId: number):
   })
 }
 
-async function sendEyebeamLiveControlMessage(payload: Record<string, unknown>): Promise<ChunkingControlResult> {
+async function sendEyebeamLiveControlMessage(payload: { [key: string]: unknown }): Promise<ChunkingControlResult> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(EYEBEAM_CONTROL_WS_URL)
     let settled = false
@@ -307,7 +306,7 @@ async function sendEyebeamLiveControlMessage(payload: Record<string, unknown>): 
           reject(new Error(message.message || message.code || 'EyebeamAI live control failed.'))
           return
         }
-        resolve(normalizeRecorderControlResult(message as RecorderControlWire))
+        resolve(normalizeCaptureControlResult(message as CaptureControlWire))
       } catch (error) {
         reject(new Error(getErrorMessage(error, 'Unable to parse EyebeamAI live control response.')))
       }
@@ -371,7 +370,7 @@ async function stopLiveCallAssist(sessionId: string): Promise<ChunkingControlRes
     closeLiveTranscriptSubscription()
   }
 
-  const [recorderResult] = await Promise.allSettled([
+  const [captureResult] = await Promise.allSettled([
     sendEyebeamLiveControlMessage({
       type: 'session.stop',
       sessionId,
@@ -379,16 +378,16 @@ async function stopLiveCallAssist(sessionId: string): Promise<ChunkingControlRes
     closeBackendLiveSession(sessionId),
   ])
 
-  if (recorderResult.status === 'fulfilled') {
-    return recorderResult.value
+  if (captureResult.status === 'fulfilled') {
+    return captureResult.value
   }
 
-  throw recorderResult.reason
+  throw captureResult.reason
 }
 
 async function syncBackendLiveSessionState(
   sessionId: string,
-  status: 'recording' | 'paused',
+  status: 'streaming' | 'paused',
 ): Promise<LiveCallAssistSessionStateEvent> {
   const backendUrl = await getStoredBackendUrl()
   const authToken = await getStoredAuthToken()
@@ -429,25 +428,25 @@ async function closeBackendLiveSession(sessionId: string): Promise<LiveCallAssis
 }
 
 async function pauseLiveCallAssist(sessionId: string): Promise<ChunkingControlResult> {
-  const [recorderResult] = await Promise.all([
+  const [captureResult] = await Promise.all([
     sendEyebeamLiveControlMessage({
       type: 'session.pause',
       sessionId,
     }),
     syncBackendLiveSessionState(sessionId, 'paused'),
   ])
-  return recorderResult
+  return captureResult
 }
 
 async function resumeLiveCallAssist(sessionId: string): Promise<ChunkingControlResult> {
-  const [recorderResult] = await Promise.all([
+  const [captureResult] = await Promise.all([
     sendEyebeamLiveControlMessage({
       type: 'session.resume',
       sessionId,
     }),
-    syncBackendLiveSessionState(sessionId, 'recording'),
+    syncBackendLiveSessionState(sessionId, 'streaming'),
   ])
-  return recorderResult
+  return captureResult
 }
 
 async function generatePitch(lead: LeadPayload) {
@@ -566,87 +565,10 @@ function sendFailure<T>(
   sendResponse({ ok: false, error: getErrorMessage(error, fallback) })
 }
 
-type CaptureStatus = TabCaptureStateResult['status']
 type ServiceWorkerSender = {
   tab?: {
     id?: number
   }
-}
-
-type OffscreenBackgroundMessage =
-  | { target: 'background'; type: 'offscreen-recording-started'; tabId: number | null }
-  | { target: 'background'; type: 'offscreen-recording-flushed'; tabId: number | null }
-  | { target: 'background'; type: 'offscreen-recording-stopped'; tabId: number | null }
-  | { target: 'background'; type: 'offscreen-recording-error'; tabId: number | null; error: string }
-  | {
-    target: 'background'
-    type: 'offscreen-recording-chunk'
-    tabId: number | null
-    sequence: number
-    startedAtMs: number
-    endedAtMs: number
-    mimeType: string
-    base64Audio: string
-    byteLength: number
-  }
-
-interface InternalCaptureState {
-  status: CaptureStatus
-  tabId: number | null
-  error: string
-}
-
-interface PendingCaptureSignal {
-  reject: (reason?: unknown) => void
-  resolve: (value: TabCaptureStateResult) => void
-  timeoutId: number
-}
-
-const OFFSCREEN_DOCUMENT_PATH = 'offscreen.html'
-const CAPTURE_CHUNK_MS = 10000
-const CAPTURE_TIMEOUT_MS = 10000
-
-let tabCaptureState: InternalCaptureState = {
-  status: 'idle',
-  tabId: null,
-  error: '',
-}
-let pendingCaptureStart: PendingCaptureSignal | null = null
-let pendingCaptureStop: PendingCaptureSignal | null = null
-let pendingCaptureFlush: PendingCaptureSignal | null = null
-
-function buildCaptureStateResult(): TabCaptureStateResult {
-  return {
-    success: true,
-    status: tabCaptureState.status,
-    tabId: tabCaptureState.tabId,
-    error: tabCaptureState.error,
-  }
-}
-
-function setCaptureState(status: CaptureStatus, tabId: number | null, error = ''): void {
-  tabCaptureState = {
-    status,
-    tabId,
-    error,
-  }
-}
-
-async function ensureOffscreenDocument(): Promise<void> {
-  const contexts = await chrome.runtime.getContexts({
-    contextTypes: ['OFFSCREEN_DOCUMENT'],
-    documentUrls: [chrome.runtime.getURL(OFFSCREEN_DOCUMENT_PATH)],
-  })
-
-  if (contexts.length > 0) {
-    return
-  }
-
-  await chrome.offscreen.createDocument({
-    url: OFFSCREEN_DOCUMENT_PATH,
-    reasons: ['USER_MEDIA'],
-    justification: 'Record tab audio for VICIdial call assist.',
-  })
 }
 
 async function resolveTargetTabId(sender: ServiceWorkerSender): Promise<number> {
@@ -663,7 +585,7 @@ async function resolveTargetTabId(sender: ServiceWorkerSender): Promise<number> 
   return activeTabId
 }
 
-function relayMessageToTab(tabId: number | null, message: Record<string, unknown>): void {
+function relayMessageToTab(tabId: number | null, message: { [key: string]: unknown }): void {
   if (typeof tabId !== 'number') {
     return
   }
@@ -671,171 +593,6 @@ function relayMessageToTab(tabId: number | null, message: Record<string, unknown
   chrome.tabs.sendMessage(tabId, message, () => {
     void chrome.runtime.lastError
   })
-}
-
-function relayCaptureStatus(tabId: number | null, status: CaptureStatus, message: string, error = ''): void {
-  relayMessageToTab(tabId, {
-    type: 'call_assist_capture_status',
-    status,
-    message,
-    error,
-  })
-}
-
-function createPendingSignal(kind: 'start' | 'stop' | 'flush'): Promise<TabCaptureStateResult> {
-  return new Promise((resolve, reject) => {
-    const signal = {
-      resolve,
-      reject,
-      timeoutId: 0,
-    }
-
-    signal.timeoutId = setTimeout(() => {
-      finalizePendingSignal(kind, 'reject', new Error(`Timed out while waiting for capture ${kind}.`))
-    }, CAPTURE_TIMEOUT_MS)
-
-    if (kind === 'start') {
-      pendingCaptureStart = signal
-      return
-    }
-
-    if (kind === 'stop') {
-      pendingCaptureStop = signal
-      return
-    }
-
-    pendingCaptureFlush = signal
-  })
-}
-
-function finalizePendingSignal(
-  kind: 'start' | 'stop' | 'flush',
-  resolver: 'resolve' | 'reject',
-  value: TabCaptureStateResult | Error,
-): void {
-  const signal =
-    kind === 'start' ? pendingCaptureStart : kind === 'stop' ? pendingCaptureStop : pendingCaptureFlush
-  if (!signal) {
-    return
-  }
-
-  clearTimeout(signal.timeoutId)
-  if (resolver === 'resolve') {
-    signal.resolve(value as TabCaptureStateResult)
-  } else {
-    signal.reject(value)
-  }
-
-  if (kind === 'start') {
-    pendingCaptureStart = null
-    return
-  }
-
-  if (kind === 'stop') {
-    pendingCaptureStop = null
-    return
-  }
-
-  pendingCaptureFlush = null
-}
-
-async function startTabCaptureForSender(sender: ServiceWorkerSender): Promise<TabCaptureStateResult> {
-  const tabId = await resolveTargetTabId(sender)
-
-  if (tabCaptureState.status === 'recording' && tabCaptureState.tabId === tabId) {
-    return buildCaptureStateResult()
-  }
-
-  if (tabCaptureState.status === 'recording' && tabCaptureState.tabId !== tabId) {
-    await stopTabCapture()
-  }
-
-  setCaptureState('starting', tabId, '')
-  relayCaptureStatus(tabId, 'starting', 'Starting tab capture without the browser share chooser...')
-  await ensureOffscreenDocument()
-  const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId })
-  const pending = createPendingSignal('start')
-  chrome.runtime.sendMessage({
-    target: 'offscreen',
-    type: 'start-recording',
-    data: {
-      tabId,
-      streamId,
-      timesliceMs: CAPTURE_CHUNK_MS,
-    },
-  })
-  return pending
-}
-
-async function stopTabCapture(): Promise<TabCaptureStateResult> {
-  if (tabCaptureState.status === 'idle') {
-    return buildCaptureStateResult()
-  }
-
-  setCaptureState('stopping', tabCaptureState.tabId, '')
-  relayCaptureStatus(tabCaptureState.tabId, 'stopping', 'Stopping tab capture...')
-  const pending = createPendingSignal('stop')
-  chrome.runtime.sendMessage({
-    target: 'offscreen',
-    type: 'stop-recording',
-  })
-  return pending
-}
-
-async function flushTabCapture(): Promise<TabCaptureStateResult> {
-  if (tabCaptureState.status !== 'recording') {
-    return buildCaptureStateResult()
-  }
-
-  const pending = createPendingSignal('flush')
-  chrome.runtime.sendMessage({
-    target: 'offscreen',
-    type: 'flush-recording',
-  })
-  return pending
-}
-
-function handleOffscreenCaptureMessage(message: OffscreenBackgroundMessage): void {
-  if (message.type === 'offscreen-recording-started') {
-    setCaptureState('recording', message.tabId ?? null, '')
-    relayCaptureStatus(message.tabId ?? null, 'recording', 'Tab capture is active. Audio is buffering locally.')
-    finalizePendingSignal('start', 'resolve', buildCaptureStateResult())
-    return
-  }
-
-  if (message.type === 'offscreen-recording-flushed') {
-    finalizePendingSignal('flush', 'resolve', buildCaptureStateResult())
-    return
-  }
-
-  if (message.type === 'offscreen-recording-stopped') {
-    relayCaptureStatus(message.tabId ?? tabCaptureState.tabId, 'idle', 'Tab capture stopped.')
-    setCaptureState('idle', null, '')
-    finalizePendingSignal('stop', 'resolve', buildCaptureStateResult())
-    return
-  }
-
-  if (message.type === 'offscreen-recording-error') {
-    const errorMessage = getErrorMessage(message.error, 'Tab capture failed.')
-    setCaptureState('error', message.tabId ?? tabCaptureState.tabId, errorMessage)
-    relayCaptureStatus(message.tabId ?? tabCaptureState.tabId, 'error', 'Tab capture failed.', errorMessage)
-    finalizePendingSignal('start', 'reject', new Error(errorMessage))
-    finalizePendingSignal('stop', 'reject', new Error(errorMessage))
-    finalizePendingSignal('flush', 'reject', new Error(errorMessage))
-    return
-  }
-
-  if (message.type === 'offscreen-recording-chunk') {
-    relayMessageToTab(message.tabId ?? tabCaptureState.tabId, {
-      type: 'call_assist_capture_chunk',
-      sequence: message.sequence,
-      startedAtMs: message.startedAtMs,
-      endedAtMs: message.endedAtMs,
-      mimeType: message.mimeType,
-      base64Audio: message.base64Audio,
-      byteLength: message.byteLength,
-    })
-  }
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
@@ -850,7 +607,7 @@ void initializeExtensionState()
 
 chrome.runtime.onMessage.addListener(
   (
-    message: BackgroundMessage | OffscreenBackgroundMessage,
+    message: BackgroundMessage,
     sender: ServiceWorkerSender,
     sendResponse: (
       value:
@@ -860,14 +617,8 @@ chrome.runtime.onMessage.addListener(
         | BackgroundResponse<LoginResult>
         | BackgroundResponse<LogoutResult>
         | BackgroundResponse<ChunkingControlResult>
-        | BackgroundResponse<TabCaptureStateResult>
     ) => void,
   ) => {
-    if ('target' in message && message.target === 'background') {
-      handleOffscreenCaptureMessage(message)
-      return undefined
-    }
-
     if (message.type === 'generate_pitch') {
       void generatePitch(message.lead)
         .then((result) => sendSuccess(sendResponse, result))
@@ -897,10 +648,10 @@ chrome.runtime.onMessage.addListener(
       return true
     }
 
-    if (message.type === 'get_recorder_status') {
-      void getRecorderStatus()
+    if (message.type === 'get_capture_status') {
+      void getCaptureStatus()
         .then((result) => sendSuccess(sendResponse, result))
-        .catch((error: unknown) => sendFailure(sendResponse, error, 'Unable to reach the EyebeamAI recorder.'))
+        .catch((error: unknown) => sendFailure(sendResponse, error, 'Unable to reach the EyebeamAI capture service.'))
 
       return true
     }
@@ -950,35 +701,6 @@ chrome.runtime.onMessage.addListener(
         .catch((error: unknown) => sendFailure(sendResponse, error, 'Unable to reset the STT runtime.'))
 
       return true
-    }
-
-    if (message.type === 'start_tab_capture') {
-      void startTabCaptureForSender(sender)
-        .then((result) => sendSuccess(sendResponse, result))
-        .catch((error: unknown) => sendFailure(sendResponse, error, 'Unable to start tab capture.'))
-
-      return true
-    }
-
-    if (message.type === 'stop_tab_capture') {
-      void stopTabCapture()
-        .then((result) => sendSuccess(sendResponse, result))
-        .catch((error: unknown) => sendFailure(sendResponse, error, 'Unable to stop tab capture.'))
-
-      return true
-    }
-
-    if (message.type === 'flush_tab_capture') {
-      void flushTabCapture()
-        .then((result) => sendSuccess(sendResponse, result))
-        .catch((error: unknown) => sendFailure(sendResponse, error, 'Unable to flush tab capture.'))
-
-      return true
-    }
-
-    if (message.type === 'get_tab_capture_state') {
-      sendSuccess(sendResponse, buildCaptureStateResult())
-      return false
     }
 
     if (message.type === 'login') {

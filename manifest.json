@@ -3,7 +3,7 @@
   "name": "VC Dialer AI",
   "version": "1.0.0",
   "description": "Detect active leads in a third-party dialer and surface AI-generated call pitches.",
-  "permissions": ["storage", "activeTab", "tabCapture", "offscreen", "tabs"],
+  "permissions": ["storage", "tabs"],
   "host_permissions": [
     "https://backup.appprolab.com/*",
     "https://dialer.appprolab.com/*",

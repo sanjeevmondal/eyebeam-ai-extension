@@ -126,13 +126,6 @@ export interface ChunkingControlResult {
   chunking: ChunkingStatusSnapshot
 }
 
-export interface TabCaptureStateResult {
-  success: boolean
-  status: 'idle' | 'starting' | 'recording' | 'stopping' | 'error'
-  tabId: number | null
-  error: string
-}
-
 export interface LiveCallAssistSessionStateEvent {
   type: 'session.state'
   sessionId: string
@@ -244,16 +237,12 @@ export interface GeminiResponse {
 export type BackgroundMessage =
   | { type: 'generate_pitch'; lead: LeadPayload }
   | { type: 'analyze_call_assist'; payload: CallAssistAnalyzeRequest }
-  | { type: 'get_recorder_status' }
+  | { type: 'get_capture_status' }
   | { type: 'start_live_call_assist'; sessionId: string; callId: string; agentId: string; authToken: string }
   | { type: 'stop_live_call_assist'; sessionId: string }
   | { type: 'pause_live_call_assist'; sessionId: string }
   | { type: 'resume_live_call_assist'; sessionId: string }
   | { type: 'reset_call_assist_stt' }
-  | { type: 'start_tab_capture' }
-  | { type: 'stop_tab_capture' }
-  | { type: 'flush_tab_capture' }
-  | { type: 'get_tab_capture_state' }
   | { type: 'login'; userId: string; password: string }
   | { type: 'logout' }
   | { type: 'check_health' }

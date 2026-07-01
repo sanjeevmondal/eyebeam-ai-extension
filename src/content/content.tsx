@@ -199,7 +199,7 @@ function handleVicidialFieldEvent(event: Event): void {
 }
 
 function handleStorageChange(
-  _changes: Record<string, { newValue?: unknown }>,
+  _changes: { [key: string]: { newValue?: unknown } },
   areaName: string,
 ): void {
   if (areaName !== 'local') {

@@ -72,13 +72,12 @@ const FIELD_SELECTORS = {
   email: ['a[href^="mailto:"]', '[data-email]', '.email'],
   website: ['a[href^="http"]', '[data-website]', '.website'],
   notes: ['[data-notes]', '.notes', '.description', '.summary'],
-} satisfies Record<
-  keyof Omit<
+} satisfies {
+  [K in keyof Omit<
     LeadPayload,
     'sourceUrl' | 'detectedAt' | 'rawText' | 'address3' | 'city' | 'state' | 'postalCode' | 'comments'
-  >,
-  string[]
->
+  >]: string[]
+}
 
 const FIELD_LABELS = {
   name: ['name', 'lead', 'contact'],
@@ -90,13 +89,12 @@ const FIELD_LABELS = {
   email: ['email'],
   website: ['website', 'site', 'url'],
   notes: ['notes', 'summary', 'description'],
-} satisfies Record<
-  keyof Omit<
+} satisfies {
+  [K in keyof Omit<
     LeadPayload,
     'sourceUrl' | 'detectedAt' | 'rawText' | 'address3' | 'city' | 'state' | 'postalCode' | 'comments'
-  >,
-  string[]
->
+  >]: string[]
+}
 
 function normalizeText(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim()

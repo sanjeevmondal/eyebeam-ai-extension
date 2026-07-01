@@ -12,7 +12,7 @@ import type {
 } from '../shared/types'
 import {
   analyzeCallAssist,
-  getRecorderStatus,
+  getCaptureStatus,
   pauseLiveCallAssist,
   resetCallAssistStt,
   resumeLiveCallAssist,
@@ -260,7 +260,7 @@ async function handleOverlayLogin(): Promise<void> {
   }
 }
 
-async function handleCallAssistStartRecording(): Promise<void> {
+async function handleCallAssistStartStreaming(): Promise<void> {
   console.info('[stt][overlay][start-request]', {
     hasLead: Boolean(overlayState.lead),
     existingSessionId: overlayState.callAssistCallId,
@@ -320,7 +320,7 @@ async function handleCallAssistStartRecording(): Promise<void> {
   }
 }
 
-async function handleCallAssistStopRecording(): Promise<void> {
+async function handleCallAssistStopStreaming(): Promise<void> {
   console.info('[stt][overlay][stop-request]', {
     sessionId: overlayState.callAssistCallId,
     requestedAtMs: Date.now(),
@@ -403,7 +403,7 @@ async function handleCallAssistAnalyze(): Promise<void> {
   const analysisLead = overlayState.callAssistLeadSnapshot ?? overlayState.lead
   console.info('[stt][overlay][analyze-request]', {
     sessionId: overlayState.callAssistCallId,
-    recordingStatus: overlayState.callAssistChunkingStatus,
+    streamStatus: overlayState.callAssistChunkingStatus,
     transcriptChars: overlayState.callAssistTranscript.length,
     eventCount: overlayState.callAssistTranscriptEvents.length,
     requestedAtMs: Date.now(),
@@ -570,10 +570,10 @@ function renderOverlay(): void {
           updateOverlay({ isCallAssistAccordionOpen: !overlayState.isCallAssistAccordionOpen })
         },
         onCallAssistStartChunking: () => {
-          void handleCallAssistStartRecording()
+          void handleCallAssistStartStreaming()
         },
         onCallAssistStopChunking: () => {
-          void handleCallAssistStopRecording()
+          void handleCallAssistStopStreaming()
         },
         onCallAssistPauseToggle: () => {
           void handleCallAssistPauseToggle()
@@ -594,7 +594,7 @@ export async function signOutOverlay(): Promise<void> {
     try {
       await stopLiveCallAssist(overlayState.callAssistCallId)
     } catch {
-      // Ignore recorder stop failures during sign-out so auth cleanup can proceed.
+      // Ignore local capture stop failures during sign-out so auth cleanup can proceed.
     }
   }
 
@@ -634,7 +634,7 @@ export function applyLiveCallAssistEvent(event: LiveCallAssistEvent): void {
       status: event.status,
       appliedAtMs: Date.now(),
     })
-    if (event.status === 'recording' || event.status === 'chunking') {
+    if (event.status === 'streaming' || event.status === 'chunking') {
       updateOverlay({
         callAssistCallId: event.sessionId || overlayState.callAssistCallId,
         callAssistChunkingStatus: 'chunking',
@@ -712,12 +712,12 @@ export function applyLiveCallAssistEvent(event: LiveCallAssistEvent): void {
   })
 }
 
-void getRecorderStatus()
+void getCaptureStatus()
   .then((response) => {
     syncChunkingSnapshot(response)
   })
   .catch(() => {
-    // Ignore startup recorder checks when the local desktop app is not running yet.
+    // Ignore startup capture checks when the local desktop app is not running yet.
   })
 
 export function setOverlayActionHandlers(handlers: {
